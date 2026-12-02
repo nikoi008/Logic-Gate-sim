@@ -14,6 +14,17 @@ typedef struct
     Rectangle highlightRec; // kinda confusing but we'll see
 }MouseInteract;
 
+typedef enum
+{
+    UNCONNECTED = 0,
+    AND_INPUT_0,
+    AND_INPUT_1,
+    AND_OUTPUT_0,
+    LABEL_OUTPUT_0
+}Connector;
+
+
+
 void mouseInteract(MouseInteract *m)
 {
     m->highlightRec = {m->pos.x -5,m->pos.y -5,m->highlightRec.width,m->highlightRec.height};
@@ -43,7 +54,7 @@ public:
     //Vector2 pos;
     bool state;
     string label;
-    int output;
+    Connector output;
     //bool held;
     MouseInteract m;
 
@@ -53,6 +64,7 @@ public:
         m.held = false;
         m.highlightRec = {m.pos.x -5,m.pos.y -5,60,60};
         m.dimension = {50,50};
+        output = UNCONNECTED;
 
     }
     void draw()
@@ -77,15 +89,18 @@ class AND_GATE
 public:
     int id;
     MouseInteract m;
-    int input_1;
-    int input_2;
-    int output;
+    Connector input_1;
+    Connector input_2;
+    Connector output;
     void init(Vector2 pos)
     {
         m.pos = pos;
         m.held = false;
         m.highlightRec = {m.pos.x,m.pos.y,100,100};
         m.dimension = {100,100};
+        output = UNCONNECTED;
+        input_1 = UNCONNECTED;
+        input_2 = UNCONNECTED;
 
     }
 
@@ -106,9 +121,44 @@ public:
 };
 
 using component = std::variant<INPUT,AND_GATE>;
-unordered_map<int,component> circuit ={};
+vector<component> circuit ={};
 
+void add_and()
+{
+    AND_GATE a;
+    a.init(Vector2{100,100});
+    circuit.push_back(a);
+}
 
+void add_label()
+{
+    INPUT l;
+    l.init(Vector2{100,100});
+    circuit.push_back(l);
+
+}
+
+void draw_circuit()
+{
+    for (auto& component : circuit)
+    {
+        std::visit([](auto& c)
+        {
+            c.draw();
+        }, component);
+    }
+}
+
+void update_circuit()
+{
+    for (auto& component : circuit)
+    {
+        std::visit([](auto& c)
+        {
+            c.update();
+        }, component);
+    }
+}
 int main() {
     InitWindow(800,600,"tset");
     AND_GATE a;
@@ -122,12 +172,19 @@ int main() {
         {
             return 0;
         }
+        if (IsKeyReleased(KEY_A))
+        {
+            add_and();
+        }
+        if (IsKeyReleased(KEY_L))
+        {
+            add_label();
+        }
         BeginDrawing();
         ClearBackground(WHITE);
-        a.draw();
-        l.draw();
-        a.update();
-        l.update();
+
+        update_circuit();
+        draw_circuit();
         //DrawText("Hello",100,100,32,BLACK);
         EndDrawing();
         //cout << "Hello World!";
