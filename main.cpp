@@ -14,27 +14,28 @@ typedef struct
     Rectangle highlightRec; // kinda confusing but we'll see
 }MouseInteract;
 
-MouseInteract mouseInteract(MouseInteract m)
+void mouseInteract(MouseInteract *m)
 {
+    m->highlightRec = {m->pos.x -5,m->pos.y -5,m->highlightRec.width,m->highlightRec.height};
     Vector2 gateBoundingBox;
-    if (CheckCollisionPointRec(GetMousePosition(),(Rectangle){m.pos.x,m.pos.y,m.dimension.x,m.dimension.y}))
+    if (CheckCollisionPointRec(GetMousePosition(),(Rectangle){m->pos.x,m->pos.y,m->dimension.x,m->dimension.y}))
     {
-        DrawRectangleLines(m.highlightRec.x,m.highlightRec.y ,m.highlightRec.width, m.highlightRec.height, RED);
+        DrawRectangleLines(m->highlightRec.x,m->highlightRec.y ,m->highlightRec.width, m->highlightRec.height, RED);
         if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
         {
-            m.held = true;
+            m->held = true;
         }
         if (IsMouseButtonReleased(MOUSE_BUTTON_LEFT))
         {
-            m.held = false;
+            m->held = false;
         }
-        if (m.held)
+        if (m->held)
         {
-            m.pos.x = GetMouseX() - (m.dimension.x /2);
-            m.pos.y = GetMouseY() - (m.dimension.y / 2); // so the rectangle is centered to mouse
+            m->pos.x = GetMouseX() - (m->dimension.x /2);
+            m->pos.y = GetMouseY() - (m->dimension.y / 2); // so the rectangle is centered to mouse
         }
     }
-    return m;
+    //return m;
 }
 class INPUT
 {
@@ -45,6 +46,15 @@ public:
     int output;
     //bool held;
     MouseInteract m;
+
+    void init(Vector2 pos)
+    {
+        m.pos = pos;
+        m.held = false;
+        m.highlightRec = {m.pos.x -5,m.pos.y -5,60,60};
+        m.dimension = {50,50};
+
+    }
     void draw()
     {
         Vector2 pos = m.pos;
@@ -56,7 +66,8 @@ public:
     }
     void update()
     {
-        m = mouseInteract(m);
+
+        mouseInteract(&m);
 
 
     }
@@ -64,47 +75,33 @@ public:
 class AND_GATE
 {
 public:
-    bool is_touched;
     int id;
-    float x;
-    float y;
+    MouseInteract m;
     int input_1;
     int input_2;
     int output;
+    void init(Vector2 pos)
+    {
+        m.pos = pos;
+        m.held = false;
+        m.highlightRec = {m.pos.x,m.pos.y,100,100};
+        m.dimension = {100,100};
 
+    }
 
     void draw()
     {
-
-        DrawLine(x - 20,y + 25,x,y + 25,BLACK);
-        DrawLine( x - 20,y + 75,x,y + 75,BLACK);
-        DrawRectangle(x, y, 50, 100, YELLOW);
-        Vector2 center = { (float)(x + 50), (float)(y + 50) };
+        Vector2 pos = m.pos;
+        DrawLine(pos.x - 20,pos.y + 25,pos.x,pos.y + 25,BLACK);
+        DrawLine( pos.x - 20,pos.y + 75,pos.x,pos.y + 75,BLACK);
+        DrawRectangle(pos.x, pos.y, 50, 100, YELLOW);
+        Vector2 center = { (float)(pos.x + 50), (float)(pos.y + 50) };
         DrawCircleSector(center, 50.0f, -90.0f, 90.0f, 32, YELLOW);
     }
     void update()
     {
-        Rectangle rec = {};
 
-      Vector2 gateBoundingBox;
-        if (CheckCollisionPointRec(GetMousePosition(),(Rectangle){x,y,100,100}))
-        {
-            DrawRectangleLines(x, y, 100, 100, RED);
-            if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
-            {
-                is_touched = true;
-            }
-            if (IsMouseButtonReleased(MOUSE_BUTTON_LEFT))
-            {
-                is_touched = false;
-            }
-            if (is_touched)
-            {
-                x = GetMouseX() - 50;
-                y = GetMouseY() - 50;
-            }
-        }
-
+        mouseInteract(&m);
     }
 };
 
@@ -116,10 +113,9 @@ int main() {
     InitWindow(800,600,"tset");
     AND_GATE a;
     INPUT l;
-    l.m.pos = (Vector2){200,200};
+    l.init((Vector2){200,200});
     l.label = "1";
-    a.x = 100;
-    a.y = 100;
+    a.init((Vector2){100,100});
     while (1)
     {
         if (IsKeyReleased(KEY_ESCAPE))
