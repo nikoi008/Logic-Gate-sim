@@ -6,14 +6,6 @@
 using namespace std;
 #include <variant>
 
-typedef struct
-{
-    bool held;
-    Vector2 pos;
-    Vector2 dimension;
-    Rectangle highlightRec; // kinda confusing but we'll see
-}MouseInteract;
-
 typedef enum
 {
     UNCONNECTED = 0,
@@ -23,11 +15,29 @@ typedef enum
     LABEL_OUTPUT_0
 }Connector;
 
+typedef struct
+{
+    bool held;
+    Vector2 pos;
+    Vector2 dimension;
+    Rectangle highlightRec; // kinda confusing but we'll see
+    Rectangle connectorDimensions[3]; // each gate will have maximum 3, if .x is -1 then it is ignored
+    Connector connectorTypes[3]; //unconnected is nothing
+}MouseInteract;
 
+
+
+typedef struct
+{
+    int parentIdConnector;
+
+}globalMouseState;
 
 void mouseInteract(MouseInteract *m)
 {
     m->highlightRec = {m->pos.x -5,m->pos.y -5,m->highlightRec.width,m->highlightRec.height};
+    int mouseX = GetMouseX();
+    int mouseY = GetMouseY();
     Vector2 gateBoundingBox;
     if (CheckCollisionPointRec(GetMousePosition(),(Rectangle){m->pos.x,m->pos.y,m->dimension.x,m->dimension.y}))
     {
@@ -42,11 +52,33 @@ void mouseInteract(MouseInteract *m)
         }
         if (m->held)
         {
-            m->pos.x = GetMouseX() - (m->dimension.x /2);
-            m->pos.y = GetMouseY() - (m->dimension.y / 2); // so the rectangle is centered to mouse
+            m->pos.x = mouseX - (m->dimension.x /2);
+            m->pos.y = mouseY - (m->dimension.y / 2); // so the rectangle is centered to mouse
+        }
+    }
+
+    for (int i = 0; i < 3; i++)
+    {
+        if (m->connectorDimensions[i].x == -1) continue;
+        if (CheckCollisionPointRec(GetMousePosition(),m->connectorDimensions[i]))
+        {
+            DrawRectangleRec(m->connectorDimensions[i],RED);
         }
     }
     //return m;
+}
+
+typedef struct
+{
+    Connector c0;
+    int parent_c0_id;
+
+    Connector c1;
+    int parent_c1_id;
+}ConnectorLogic;
+bool wireInteract(MouseInteract *m)
+{
+
 }
 class INPUT
 {
@@ -65,6 +97,9 @@ public:
         m.highlightRec = {m.pos.x -5,m.pos.y -5,60,60};
         m.dimension = {50,50};
         output = UNCONNECTED;
+        m.connectorDimensions[0] = (Rectangle){pos.x + 50, pos.y + 12.5f,25,25};
+        m.connectorDimensions[1].x = -1;
+        m.connectorDimensions[2].x = -1;
 
     }
     void draw()
@@ -96,7 +131,7 @@ public:
     {
         m.pos = pos;
         m.held = false;
-        m.highlightRec = {m.pos.x,m.pos.y,100,100};
+        m.highlightRec = {m.pos.x,m.pos.y,110,110};
         m.dimension = {100,100};
         output = UNCONNECTED;
         input_1 = UNCONNECTED;
@@ -185,9 +220,9 @@ int main() {
 
         update_circuit();
         draw_circuit();
-        //DrawText("Hello",100,100,32,BLACK);
+
         EndDrawing();
-        //cout << "Hello World!";
+        
 
     //return 0;
     }
