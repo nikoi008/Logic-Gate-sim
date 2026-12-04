@@ -5,6 +5,7 @@
 #include "raylib.h"
 using namespace std;
 #include <variant>
+#include "raylib.h"
 
 typedef enum
 {
@@ -13,7 +14,19 @@ typedef enum
     AND_INPUT_1,
     AND_OUTPUT_0,
     LABEL_OUTPUT_0
-}Connector;
+} Connector;
+
+
+typedef struct
+{
+    bool clicked0;
+    int parentIdConnector0;
+    Connector c0;
+
+    bool clicked1;
+    int parentIdConnector1;
+    Connector c1;
+} globalMouseState;
 
 typedef struct
 {
@@ -23,25 +36,20 @@ typedef struct
     Rectangle highlightRec; // kinda confusing but we'll see
     Rectangle connectorDimensions[3]; // each gate will have maximum 3, if .x is -1 then it is ignored
     Connector connectorTypes[3]; //unconnected is nothing
-}MouseInteract;
+} MouseInteract;
 
 
+globalMouseState global_mouse_state;
 
-typedef struct
+void mouseInteract(MouseInteract* m, int componentId)
 {
-    int parentIdConnector;
-
-}globalMouseState;
-
-void mouseInteract(MouseInteract *m)
-{
-    m->highlightRec = {m->pos.x -5,m->pos.y -5,m->highlightRec.width,m->highlightRec.height};
+    m->highlightRec = {m->pos.x - 5, m->pos.y - 5, m->highlightRec.width, m->highlightRec.height};
     int mouseX = GetMouseX();
     int mouseY = GetMouseY();
     Vector2 gateBoundingBox;
-    if (CheckCollisionPointRec(GetMousePosition(),(Rectangle){m->pos.x,m->pos.y,m->dimension.x,m->dimension.y}))
+    if (CheckCollisionPointRec(GetMousePosition(), (Rectangle){m->pos.x, m->pos.y, m->dimension.x, m->dimension.y}))
     {
-        DrawRectangleLines(m->highlightRec.x,m->highlightRec.y ,m->highlightRec.width, m->highlightRec.height, RED);
+        DrawRectangleLines(m->highlightRec.x, m->highlightRec.y, m->highlightRec.width, m->highlightRec.height, RED);
         if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
         {
             m->held = true;
@@ -52,7 +60,7 @@ void mouseInteract(MouseInteract *m)
         }
         if (m->held)
         {
-            m->pos.x = mouseX - (m->dimension.x /2);
+            m->pos.x = mouseX - (m->dimension.x / 2);
             m->pos.y = mouseY - (m->dimension.y / 2); // so the rectangle is centered to mouse
         }
     }
@@ -60,9 +68,45 @@ void mouseInteract(MouseInteract *m)
     for (int i = 0; i < 3; i++)
     {
         if (m->connectorDimensions[i].x == -1) continue;
-        if (CheckCollisionPointRec(GetMousePosition(),m->connectorDimensions[i]))
+        if (CheckCollisionPointRec(GetMousePosition(), m->connectorDimensions[i]))
         {
             DrawRectangleRec(m->connectorDimensions[i],RED);
+            if (IsMouseButtonReleased(MOUSE_BUTTON_LEFT))
+            {
+                if (m->connectorTypes[i] != UNCONNECTED)
+                {
+                    switch (global_mouse_state.clicked0)
+                    {
+                    case (true): //a wire is connected
+                        {
+                            if (global_mouse_state.c0 == m->connectorTypes[i] && global_mouse_state.parentIdConnector0
+                                == componentId)
+                            {
+                                //if the user clicked the same wire twice disconnect
+                                global_mouse_state.clicked0 = false;
+                                global_mouse_state.c0 = UNCONNECTED;
+                                global_mouse_state.parentIdConnector0 = -1;
+                            }
+                            else
+                            {
+                                //user previously clicked different wire
+                                global_mouse_state.clicked1 = true;
+                                global_mouse_state.c1 = m->connectorTypes[i];
+                                global_mouse_state.parentIdConnector1 = componentId;
+                            }
+                            break;
+                        }
+
+                    case (false): //user didnt click anything
+                        {
+                            global_mouse_state.clicked0 = true;
+                            global_mouse_state.c0 = m->connectorTypes[i];
+                            global_mouse_state.parentIdConnector0 = componentId;
+                            break;
+                        }
+                    }
+                }
+            }
         }
     }
     //return m;
@@ -75,11 +119,12 @@ typedef struct
 
     Connector c1;
     int parent_c1_id;
-}ConnectorLogic;
-bool wireInteract(MouseInteract *m)
-{
+} ConnectorLogic;
 
+bool wireInteract(MouseInteract* m)
+{
 }
+
 class INPUT
 {
 public:
@@ -89,36 +134,40 @@ public:
     Connector output;
     //bool held;
     MouseInteract m;
+    int id;
 
     void init(Vector2 pos)
     {
         m.pos = pos;
         m.held = false;
-        m.highlightRec = {m.pos.x -5,m.pos.y -5,60,60};
-        m.dimension = {50,50};
+        m.highlightRec = {m.pos.x - 5, m.pos.y - 5, 60, 60};
+        m.dimension = {50, 50};
         output = UNCONNECTED;
-        m.connectorDimensions[0] = (Rectangle){pos.x + 50, pos.y + 12.5f,25,25};
+        m.connectorDimensions[0] = (Rectangle){pos.x + 50, pos.y + 12.5f, 25, 25};
         m.connectorDimensions[1].x = -1;
         m.connectorDimensions[2].x = -1;
-
+        m.connectorTypes[0] = LABEL_OUTPUT_0;
+        m.connectorTypes[1] = UNCONNECTED;
+        m.connectorTypes[2] = UNCONNECTED;
     }
+
     void draw()
     {
         Vector2 pos = m.pos;
 
 
-        DrawText(label.c_str(),pos.x + 25,pos.y,50,BLACK);
+        DrawText(label.c_str(), pos.x + 25, pos.y, 50,BLACK);
         DrawRectangleLines(pos.x, pos.y, 50, 50, RED);
-        DrawLine(pos.x + 75,pos.y + 25,pos.x + 50,pos.y + 25,BLACK);
+        DrawLine(pos.x + 75, pos.y + 25, pos.x + 50, pos.y + 25,BLACK);
     }
+
     void update()
     {
-
-        mouseInteract(&m);
-
-
+        m.connectorDimensions[0] = (Rectangle){m.pos.x + 50, m.pos.y + 12.5f, 25, 25};
+        mouseInteract(&m, id);
     }
 };
+
 class AND_GATE
 {
 public:
@@ -127,50 +176,51 @@ public:
     Connector input_1;
     Connector input_2;
     Connector output;
+
     void init(Vector2 pos)
     {
         m.pos = pos;
         m.held = false;
-        m.highlightRec = {m.pos.x,m.pos.y,110,110};
-        m.dimension = {100,100};
+        m.highlightRec = {m.pos.x, m.pos.y, 110, 110};
+        m.dimension = {100, 100};
         output = UNCONNECTED;
         input_1 = UNCONNECTED;
         input_2 = UNCONNECTED;
-
     }
 
     void draw()
     {
         Vector2 pos = m.pos;
-        DrawLine(pos.x - 20,pos.y + 25,pos.x,pos.y + 25,BLACK);
-        DrawLine( pos.x - 20,pos.y + 75,pos.x,pos.y + 75,BLACK);
+        DrawLine(pos.x - 20, pos.y + 25, pos.x, pos.y + 25,BLACK);
+        DrawLine(pos.x - 20, pos.y + 75, pos.x, pos.y + 75,BLACK);
         DrawRectangle(pos.x, pos.y, 50, 100, YELLOW);
-        Vector2 center = { (float)(pos.x + 50), (float)(pos.y + 50) };
+        Vector2 center = {(float)(pos.x + 50), (float)(pos.y + 50)};
         DrawCircleSector(center, 50.0f, -90.0f, 90.0f, 32, YELLOW);
     }
+
     void update()
     {
-
-        mouseInteract(&m);
+        mouseInteract(&m, id);
     }
 };
 
-using component = std::variant<INPUT,AND_GATE>;
-vector<component> circuit ={};
+using component = std::variant<INPUT, AND_GATE>;
+vector<component> circuit = {};
 
 void add_and()
 {
     AND_GATE a;
-    a.init(Vector2{100,100});
+    a.init(Vector2{100, 100});
+    a.id = std::size(circuit);
     circuit.push_back(a);
 }
 
 void add_label()
 {
     INPUT l;
-    l.init(Vector2{100,100});
+    l.init(Vector2{100, 100});
+    l.id = std::size(circuit);
     circuit.push_back(l);
-
 }
 
 void draw_circuit()
@@ -194,13 +244,16 @@ void update_circuit()
         }, component);
     }
 }
-int main() {
-    InitWindow(800,600,"tset");
+
+int main()
+{
+    InitWindow(800, 600, "tset");
     AND_GATE a;
     INPUT l;
-    l.init((Vector2){200,200});
+    l.init((Vector2){200, 200});
     l.label = "1";
-    a.init((Vector2){100,100});
+    a.init((Vector2){100, 100});
+
     while (1)
     {
         if (IsKeyReleased(KEY_ESCAPE))
@@ -217,13 +270,13 @@ int main() {
         }
         BeginDrawing();
         ClearBackground(WHITE);
-
+        draw_global_mouse_state(&global_mouse_state);
         update_circuit();
         draw_circuit();
 
         EndDrawing();
-        
 
-    //return 0;
+
+        //return 0;
     }
 }
