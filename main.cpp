@@ -50,7 +50,7 @@ void draw_global_mouse_state(const globalMouseState* state)
     int fontSize = 16;
     int lineHeight = 20;
 
-=
+
     DrawRectangle(x - 5, y - 5, 290, (lineHeight * 7) + 10, Fade(BLACK, 0.75f));
     DrawRectangleLines(x - 5, y - 5, 290, (lineHeight * 7) + 10, DARKGRAY);
 
@@ -276,9 +276,48 @@ public:
     }
 };
 
+
 using component = std::variant<INPUT, AND_GATE>;
 vector<component> circuit = {};
 
+
+class wire
+{
+public:
+    Connector side1;
+    int parentIdSide1;
+    Connector side2;
+    int parentIdSide2;
+
+    void draw()
+    {
+        Vector2 sPos;
+        Vector2 endPos;
+        for (auto& component : circuit)
+        {
+            std::visit([this, &sPos, &endPos](auto& c)
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    if (c.m.connectorTypes[i] == side1)
+                    {
+                        sPos.x = c.m.connectorDimensions[i].x;
+                        sPos.y = c.m.connectorDimensions[i].y;
+
+                    }
+                    else if (c.m.connectorTypes[i] == side2)
+                    {
+                        endPos.x = c.m.connectorDimensions[i].x;
+                        endPos.y = c.m.connectorDimensions[i].y;
+                    }
+                }
+            }, component);
+        }
+        DrawLineBezier(sPos, endPos, 4.0f, BLUE);
+    }
+};
+
+vector<wire> wires = {};
 void add_and()
 {
     AND_GATE a;
