@@ -28,6 +28,56 @@ typedef struct
     Connector c1;
 } globalMouseState;
 
+static const char* connector_to_str(Connector c)
+{
+    switch (c)
+    {
+    case UNCONNECTED: return "UNCONNECTED";
+    case AND_INPUT_0: return "AND_INPUT_0";
+    case AND_INPUT_1: return "AND_INPUT_1";
+    case AND_OUTPUT_0: return "AND_OUTPUT_0";
+    case LABEL_OUTPUT_0: return "LABEL_OUTPUT_0";
+    default: return "UNKNOWN";
+    }
+}
+
+void draw_global_mouse_state(const globalMouseState* state)
+{
+    if (!state) return;
+
+    int x = 10;
+    int y = 10;
+    int fontSize = 16;
+    int lineHeight = 20;
+
+=
+    DrawRectangle(x - 5, y - 5, 290, (lineHeight * 7) + 10, Fade(BLACK, 0.75f));
+    DrawRectangleLines(x - 5, y - 5, 290, (lineHeight * 7) + 10, DARKGRAY);
+
+    DrawText("globalMouseState", x, y, fontSize, YELLOW);
+    y += lineHeight;
+
+    DrawText(TextFormat("clicked0: %s", state->clicked0 ? "true" : "false"), x, y, fontSize,
+             state->clicked0 ? GREEN : LIGHTGRAY);
+    y += lineHeight;
+
+    DrawText(TextFormat("parentId0: %d", state->parentIdConnector0), x, y, fontSize, RAYWHITE);
+    y += lineHeight;
+
+    DrawText(TextFormat("c0: %s", connector_to_str(state->c0)), x, y, fontSize, SKYBLUE);
+    y += lineHeight;
+
+    DrawText(TextFormat("clicked1: %s", state->clicked1 ? "true" : "false"), x, y, fontSize,
+             state->clicked1 ? GREEN : LIGHTGRAY);
+    y += lineHeight;
+
+    DrawText(TextFormat("parentId1: %d", state->parentIdConnector1), x, y, fontSize, RAYWHITE);
+    y += lineHeight;
+
+    DrawText(TextFormat("c1: %s", connector_to_str(state->c1)), x, y, fontSize, SKYBLUE);
+}
+
+
 typedef struct
 {
     bool held;
@@ -65,9 +115,16 @@ void mouseInteract(MouseInteract* m, int componentId)
         }
     }
 
+
     for (int i = 0; i < 3; i++)
     {
+        DrawRectangleRec(m->connectorDimensions[i],GREEN);
         if (m->connectorDimensions[i].x == -1) continue;
+
+        if (m->connectorTypes[i] != UNCONNECTED)
+        {
+            DrawRectangleRec(m->connectorDimensions[i],ORANGE);
+        }
         if (CheckCollisionPointRec(GetMousePosition(), m->connectorDimensions[i]))
         {
             DrawRectangleRec(m->connectorDimensions[i],RED);
@@ -79,6 +136,7 @@ void mouseInteract(MouseInteract* m, int componentId)
                     {
                     case (true): //a wire is connected
                         {
+
                             if (global_mouse_state.c0 == m->connectorTypes[i] && global_mouse_state.parentIdConnector0
                                 == componentId)
                             {
@@ -86,6 +144,8 @@ void mouseInteract(MouseInteract* m, int componentId)
                                 global_mouse_state.clicked0 = false;
                                 global_mouse_state.c0 = UNCONNECTED;
                                 global_mouse_state.parentIdConnector0 = -1;
+
+                                
                             }
                             else
                             {
@@ -183,6 +243,15 @@ public:
         m.held = false;
         m.highlightRec = {m.pos.x, m.pos.y, 110, 110};
         m.dimension = {100, 100};
+
+        m.connectorDimensions[0] = (Rectangle){pos.x - 20, pos.y + 25 - 12.5f, 20, 20};
+        m.connectorDimensions[1] = (Rectangle){pos.x - 20, pos.y + 75 - 12.5f,20,20};
+        m.connectorDimensions[2].x = -1;
+        m.connectorTypes[0] = AND_INPUT_0;
+        m.connectorTypes[1] = AND_INPUT_1;
+        m.connectorTypes[2] = UNCONNECTED;
+
+
         output = UNCONNECTED;
         input_1 = UNCONNECTED;
         input_2 = UNCONNECTED;
@@ -200,6 +269,9 @@ public:
 
     void update()
     {
+
+        m.connectorDimensions[0] = (Rectangle){m.pos.x - 20, m.pos.y + 25 - 12.5f, 20, 20};
+        m.connectorDimensions[1] = (Rectangle){m.pos.x - 20, m.pos.y + 75 - 12.5f,20,20};
         mouseInteract(&m, id);
     }
 };
@@ -271,8 +343,8 @@ int main()
         BeginDrawing();
         ClearBackground(WHITE);
         draw_global_mouse_state(&global_mouse_state);
-        update_circuit();
         draw_circuit();
+        update_circuit();
 
         EndDrawing();
 
