@@ -91,6 +91,7 @@ typedef struct
 
 globalMouseState global_mouse_state;
 
+void addWire(MouseInteract m);
 void mouseInteract(MouseInteract* m, int componentId)
 {
     m->highlightRec = {m->pos.x - 5, m->pos.y - 5, m->highlightRec.width, m->highlightRec.height};
@@ -165,6 +166,11 @@ void mouseInteract(MouseInteract* m, int componentId)
                             break;
                         }
                     }
+                }
+
+                if (global_mouse_state.clicked0 == true && global_mouse_state.clicked1 == true)
+                {
+                    addWire(*m);
                 }
             }
         }
@@ -288,7 +294,7 @@ public:
     int parentIdSide1;
     Connector side2;
     int parentIdSide2;
-
+    int id;
     void draw()
     {
         Vector2 sPos;
@@ -316,8 +322,18 @@ public:
         DrawLineBezier(sPos, endPos, 4.0f, BLUE);
     }
 };
-
 vector<wire> wires = {};
+void addWire(MouseInteract m)
+{
+    wire w;
+    w.side1 = global_mouse_state.c0;
+    w.side2 = global_mouse_state.c1;
+    w.parentIdSide1 = global_mouse_state.parentIdConnector0;
+    w.parentIdSide2 = global_mouse_state.parentIdConnector1;
+    w.id = std::size(wires);
+    wires.push_back(w);
+}
+
 void add_and()
 {
     AND_GATE a;
@@ -356,6 +372,13 @@ void update_circuit()
     }
 }
 
+void draw_wires()
+{
+    for (int i = 0; i < wires.size(); i++)
+    {
+        wires[i].draw();
+    }
+}
 int main()
 {
     InitWindow(800, 600, "tset");
@@ -383,6 +406,7 @@ int main()
         ClearBackground(WHITE);
         draw_global_mouse_state(&global_mouse_state);
         draw_circuit();
+        draw_wires();
         update_circuit();
 
         EndDrawing();
