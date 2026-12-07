@@ -76,7 +76,7 @@ void draw_global_mouse_state(const globalMouseState* state)
 
     DrawText(TextFormat("c1: %s", connector_to_str(state->c1)), x, y, fontSize, SKYBLUE);
 }
-
+// ai generated debug text
 
 typedef struct
 {
@@ -171,6 +171,12 @@ void mouseInteract(MouseInteract* m, int componentId)
                 if (global_mouse_state.clicked0 == true && global_mouse_state.clicked1 == true)
                 {
                     addWire(*m);
+                    global_mouse_state.clicked0 = false;
+                    global_mouse_state.clicked1 = false;
+                    global_mouse_state.c0 = UNCONNECTED;
+                    global_mouse_state.c1 = UNCONNECTED;
+                    global_mouse_state.parentIdConnector0 = -1;
+                    global_mouse_state.parentIdConnector1 = -1;
                 }
             }
         }
@@ -255,7 +261,7 @@ public:
         m.connectorDimensions[2].x = -1;
         m.connectorTypes[0] = AND_INPUT_0;
         m.connectorTypes[1] = AND_INPUT_1;
-        m.connectorTypes[2] = UNCONNECTED;
+        m.connectorTypes[2] = AND_OUTPUT_0;
 
 
         output = UNCONNECTED;
@@ -268,6 +274,8 @@ public:
         Vector2 pos = m.pos;
         DrawLine(pos.x - 20, pos.y + 25, pos.x, pos.y + 25,BLACK);
         DrawLine(pos.x - 20, pos.y + 75, pos.x, pos.y + 75,BLACK);
+        DrawLine(pos.x + 100, pos.y + 50, pos.x + 120, pos.y + 50, BLACK);
+
         DrawRectangle(pos.x, pos.y, 50, 100, YELLOW);
         Vector2 center = {(float)(pos.x + 50), (float)(pos.y + 50)};
         DrawCircleSector(center, 50.0f, -90.0f, 90.0f, 32, YELLOW);
@@ -278,6 +286,7 @@ public:
 
         m.connectorDimensions[0] = (Rectangle){m.pos.x - 20, m.pos.y + 25 - 12.5f, 20, 20};
         m.connectorDimensions[1] = (Rectangle){m.pos.x - 20, m.pos.y + 75 - 12.5f,20,20};
+        m.connectorDimensions[2] = (Rectangle){m.pos.x +100, m.pos.y + 50 - 12.5f,20,20};
         mouseInteract(&m, id);
     }
 };
@@ -301,20 +310,24 @@ public:
         Vector2 endPos;
         for (auto& component : circuit)
         {
+            //literally no need to loop through but idk how to make it only check one component :D todo optimise
             std::visit([this, &sPos, &endPos](auto& c)
             {
-                for (int i = 0; i < 3; i++)
+                if (c.id == parentIdSide1 || c.id == parentIdSide2)
                 {
-                    if (c.m.connectorTypes[i] == side1)
+                    for (int i = 0; i < 3; i++)
                     {
-                        sPos.x = c.m.connectorDimensions[i].x;
-                        sPos.y = c.m.connectorDimensions[i].y;
+                        if (c.m.connectorTypes[i] == side1)
+                        {
+                            sPos.x = c.m.connectorDimensions[i].x;
+                            sPos.y = c.m.connectorDimensions[i].y;
 
-                    }
-                    else if (c.m.connectorTypes[i] == side2)
-                    {
-                        endPos.x = c.m.connectorDimensions[i].x;
-                        endPos.y = c.m.connectorDimensions[i].y;
+                        }
+                        else if (c.m.connectorTypes[i] == side2)
+                        {
+                            endPos.x = c.m.connectorDimensions[i].x;
+                            endPos.y = c.m.connectorDimensions[i].y;
+                        }
                     }
                 }
             }, component);
@@ -330,6 +343,29 @@ void addWire(MouseInteract m)
     w.side2 = global_mouse_state.c1;
     w.parentIdSide1 = global_mouse_state.parentIdConnector0;
     w.parentIdSide2 = global_mouse_state.parentIdConnector1;
+    for (int i = 0; i < wires.size(); i++)
+    {
+        bool wireAlreadyExists = w.parentIdSide1 == wires[i].parentIdSide1 &&
+            w.side1 == wires[i].side1 &&
+            w.parentIdSide2 == wires[i].parentIdSide2 &&
+            w.side2 == wires[i].side2;
+        bool wireAlreadyExistsReversed = w.parentIdSide1 == wires[i].parentIdSide2 &&
+            w.side1 == wires[i].side2 &&
+            w.parentIdSide2 == wires[i].parentIdSide1 &&
+            w.side2 == wires[i].side1;
+        if ( wireAlreadyExists|| wireAlreadyExistsReversed)
+        {
+            return;
+        }
+            //todo how to check if a wire has already been connected to something else?
+            if ((wires[i].side1 != UNCONNECTED && wires[i].side2 != UNCONNECTED )&& //if the wires in the list are connected and
+                (wires[i].parentIdSide1 == w.parentIdSide1 || wires[i].parentIdSide2 == w.parentIdSide2)) // the ids match with the wire
+            {
+                return;
+            }
+
+
+    }
     w.id = std::size(wires);
     wires.push_back(w);
 }
@@ -379,6 +415,27 @@ void draw_wires()
         wires[i].draw();
     }
 }
+
+void debug_print_wires() // ai generated debug text
+{
+    cout << "----- WIRES (" << wires.size() << ") -----" << endl;
+
+    if (wires.empty())
+    {
+        cout << "No wires yet" << endl;
+    }
+
+    for (const wire& w : wires)
+    {
+        cout << "Wire " << w.id << ": "
+             << "component " << w.parentIdSide1
+             << " [" << connector_to_str(w.side1) << "]"
+             << "  <-->  "
+             << "component " << w.parentIdSide2
+             << " [" << connector_to_str(w.side2) << "]"
+             << endl;
+    }
+}
 int main()
 {
     InitWindow(800, 600, "tset");
@@ -408,7 +465,8 @@ int main()
         draw_circuit();
         draw_wires();
         update_circuit();
-
+        system("CLS");
+        debug_print_wires();
         EndDrawing();
 
 
