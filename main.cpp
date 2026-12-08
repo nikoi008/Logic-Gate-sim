@@ -13,7 +13,10 @@ typedef enum
     AND_INPUT_0,
     AND_INPUT_1,
     AND_OUTPUT_0,
-    LABEL_OUTPUT_0
+    LABEL_OUTPUT_0,
+    OR_INPUT_0,
+    OR_INPUT_1,
+    OR_OUTPUT_0
 } Connector;
 
 
@@ -101,6 +104,7 @@ void mouseInteract(MouseInteract* m, int componentId)
     if (CheckCollisionPointRec(GetMousePosition(), (Rectangle){m->pos.x, m->pos.y, m->dimension.x, m->dimension.y}))
     {
         DrawRectangleLines(m->highlightRec.x, m->highlightRec.y, m->highlightRec.width, m->highlightRec.height, RED);
+        DrawText(TextFormat("Component ID %d Connector",componentId),m->highlightRec.x, m->highlightRec.y - 20, 10, BLACK);
         if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
         {
             m->held = true;
@@ -112,6 +116,7 @@ void mouseInteract(MouseInteract* m, int componentId)
         if (m->held)
         {
             m->pos.x = mouseX - (m->dimension.x / 2);
+            m->pos.y = mouseY - (m->dimension.y / 2); // so the rectangle is centered to mouse
             m->pos.y = mouseY - (m->dimension.y / 2); // so the rectangle is centered to mouse
         }
     }
@@ -290,9 +295,23 @@ public:
         mouseInteract(&m, id);
     }
 };
+#include <cmath>
 
 
-using component = std::variant<INPUT, AND_GATE>;
+    void update()
+    {
+
+        m.connectorDimensions[0] = (Rectangle){m.pos.x - 20, m.pos.y + 25 - 12.5f, 20, 20};
+        m.connectorDimensions[1] = (Rectangle){m.pos.x - 20, m.pos.y + 75 - 12.5f,20,20};
+        m.connectorDimensions[2] = (Rectangle){m.pos.x +100, m.pos.y + 50 - 12.5f,20,20};
+        mouseInteract(&m, id);
+    }
+};
+
+
+
+
+using component = std::variant<INPUT, AND_GATE,OR_GATE>;
 vector<component> circuit = {};
 
 
@@ -311,19 +330,21 @@ public:
         for (auto& component : circuit)
         {
             //literally no need to loop through but idk how to make it only check one component :D todo optimise
+            bool side1AlreadyDrawn = false;
             std::visit([this, &sPos, &endPos](auto& c)
             {
                 if (c.id == parentIdSide1 || c.id == parentIdSide2)
                 {
                     for (int i = 0; i < 3; i++)
                     {
-                        if (c.m.connectorTypes[i] == side1)
+                        if (c.m.connectorTypes[i] == side1 && c.id == parentIdSide1)
                         {
                             sPos.x = c.m.connectorDimensions[i].x;
                             sPos.y = c.m.connectorDimensions[i].y;
 
+
                         }
-                        else if (c.m.connectorTypes[i] == side2)
+                        else if (c.m.connectorTypes[i] == side2 && c.id == parentIdSide2)
                         {
                             endPos.x = c.m.connectorDimensions[i].x;
                             endPos.y = c.m.connectorDimensions[i].y;
@@ -336,6 +357,22 @@ public:
     }
 };
 vector<wire> wires = {};
+bool wire_uses_pin(const wire& w, int componentId, Connector c)
+{
+    bool onSide1 = w.parentIdSide1 == componentId && w.side1 == c;
+    bool onSide2 = w.parentIdSide2 == componentId && w.side2 == c;
+
+    return onSide1 || onSide2;
+}
+
+bool wireALreadyconnectedtosmthelse(wire existing,int targetId,Connector targetSide) {
+
+    if (targetSide == UNCONNECTED) return false;
+
+    return (existing.side1 == targetSide && existing.parentIdSide1 == targetId) || (existing.side2 == targetSide && existing.parentIdSide2 == targetId);
+
+}
+
 void addWire(MouseInteract m)
 {
     wire w;
@@ -355,14 +392,19 @@ void addWire(MouseInteract m)
             w.side2 == wires[i].side1;
         if ( wireAlreadyExists|| wireAlreadyExistsReversed)
         {
+            printf("rejected for wire already existing");
             return;
         }
             //todo how to check if a wire has already been connected to something else?
-            if ((wires[i].side1 != UNCONNECTED && wires[i].side2 != UNCONNECTED )&& //if the wires in the list are connected and
-                (wires[i].parentIdSide1 == w.parentIdSide1 || wires[i].parentIdSide2 == w.parentIdSide2)) // the ids match with the wire
-            {
-                return;
-            }
+            // a wire has - the side it is connected to and the id of the component it is connected to
+            //if a wire sees that the side is already connected != UNCONNECTED AND the id == the id the wire is connecting to
+            // then reject
+        if (wireALreadyconnectedtosmthelse(wires[i],w.parentIdSide1,w.side1) ||
+            wireALreadyconnectedtosmthelse(wires[i],w.parentIdSide2,w.side2))
+        {
+            printf("rejected component already connected to wire");
+            return;
+        }
 
 
     }
