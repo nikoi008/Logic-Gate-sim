@@ -40,6 +40,10 @@ static const char* connector_to_str(Connector c)
     case AND_INPUT_1: return "AND_INPUT_1";
     case AND_OUTPUT_0: return "AND_OUTPUT_0";
     case LABEL_OUTPUT_0: return "LABEL_OUTPUT_0";
+    case OR_INPUT_0: return "OR_INPUT_0";
+    case OR_INPUT_1: return "OR_INPUT_1";
+    case OR_OUTPUT_0: return "OR_OUTPUT_0";
+
     default: return "UNKNOWN";
     }
 }
@@ -297,6 +301,47 @@ public:
 };
 #include <cmath>
 
+class OR_GATE
+{
+public:
+    int id;
+    MouseInteract m;
+    Connector input_1;
+    Connector input_2;
+    Connector output;
+
+    void init(Vector2 pos)
+    {
+        m.pos = pos;
+        m.held = false;
+        m.highlightRec = {m.pos.x, m.pos.y, 110, 110};
+        m.dimension = {100, 100};
+
+        m.connectorDimensions[0] = (Rectangle){pos.x - 20, pos.y + 25 - 12.5f, 20, 20};
+        m.connectorDimensions[1] = (Rectangle){pos.x - 20, pos.y + 75 - 12.5f,20,20};
+        m.connectorDimensions[2].x = -1;
+        m.connectorTypes[0] = OR_INPUT_0;
+        m.connectorTypes[1] = OR_INPUT_1;
+        m.connectorTypes[2] = OR_OUTPUT_0;
+
+
+        output = UNCONNECTED;
+        input_1 = UNCONNECTED;
+        input_2 = UNCONNECTED;
+    }
+
+    void draw()
+    {
+        Vector2 pos = m.pos;
+        DrawLine(pos.x - 20, pos.y + 25, pos.x, pos.y + 25,BLACK);
+        DrawLine(pos.x - 20, pos.y + 75, pos.x, pos.y + 75,BLACK);
+        DrawLine(pos.x + 100, pos.y + 50, pos.x + 120, pos.y + 50, BLACK);
+
+        DrawRectangle(pos.x, pos.y, 50, 100, YELLOW);
+        Vector2 center = {(float)(pos.x + 50), (float)(pos.y + 50)};
+        DrawCircleSector(center, 50.0f, -90.0f, 90.0f, 32, GREEN); // todo draw it properly
+
+    }
 
     void update()
     {
@@ -314,7 +359,11 @@ public:
 using component = std::variant<INPUT, AND_GATE,OR_GATE>;
 vector<component> circuit = {};
 
-
+/*- Input → Input: Invalid
+- Output → Output: Invalid
+- Output → Input: Valid
+- Input → Output: Invalid TODO VALIDATION YAYAYAAYAYYAAYYAAYAYYAYAYY
+*/
 class wire
 {
 public:
@@ -420,6 +469,13 @@ void add_and()
     circuit.push_back(a);
 }
 
+void add_or()
+{
+    OR_GATE a;
+    a.init(Vector2{100, 100});
+    a.id = std::size(circuit);
+    circuit.push_back(a);
+}
 void add_label()
 {
     INPUT l;
@@ -427,6 +483,8 @@ void add_label()
     l.id = std::size(circuit);
     circuit.push_back(l);
 }
+
+
 
 void draw_circuit()
 {
@@ -500,6 +558,10 @@ int main()
         if (IsKeyReleased(KEY_L))
         {
             add_label();
+        }
+        if (IsKeyReleased(KEY_R))
+        {
+            add_or();
         }
         BeginDrawing();
         ClearBackground(WHITE);
