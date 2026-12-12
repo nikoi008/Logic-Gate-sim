@@ -216,7 +216,7 @@ public:
     //bool held;
     MouseInteract m;
     int id;
-
+    int wireInputIds[2] = {-1,-1};
     void init(Vector2 pos)
     {
         m.pos = pos;
@@ -257,6 +257,7 @@ public:
     Connector input_1;
     Connector input_2;
     Connector output;
+    int wireInputIds[2] = {-1,-1};
 
     void init(Vector2 pos)
     {
@@ -309,7 +310,7 @@ public:
     Connector input_1;
     Connector input_2;
     Connector output;
-
+    int wireInputIds[2] = {-1,-1};
     void init(Vector2 pos)
     {
         m.pos = pos;
@@ -342,7 +343,10 @@ public:
         DrawCircleSector(center, 50.0f, -90.0f, 90.0f, 32, GREEN); // todo draw it properly
 
     }
+    void evaluate()
+    {
 
+    }
     void update()
     {
 
@@ -364,6 +368,25 @@ vector<component> circuit = {};
 - Output → Input: Valid
 - Input → Output: Invalid TODO VALIDATION YAYAYAAYAYYAAYYAAYAYYAYAYY
 */
+
+
+bool isInput(Connector c)
+{
+    if (c == AND_INPUT_0 || c == AND_INPUT_1 || c == OR_INPUT_0 || c == OR_INPUT_1)
+    {
+        return true;
+    }
+    return false;
+}
+
+bool isOutput(Connector c)
+{
+    if (c == OR_OUTPUT_0 || c == AND_OUTPUT_0 || c == LABEL_OUTPUT_0 )
+    {
+        return true;
+    }
+    return false;
+}
 class wire
 {
 public:
@@ -379,7 +402,6 @@ public:
         for (auto& component : circuit)
         {
             //literally no need to loop through but idk how to make it only check one component :D todo optimise
-            bool side1AlreadyDrawn = false;
             std::visit([this, &sPos, &endPos](auto& c)
             {
                 if (c.id == parentIdSide1 || c.id == parentIdSide2)
@@ -421,7 +443,18 @@ bool wireALreadyconnectedtosmthelse(wire existing,int targetId,Connector targetS
     return (existing.side1 == targetSide && existing.parentIdSide1 == targetId) || (existing.side2 == targetSide && existing.parentIdSide2 == targetId);
 
 }
+bool isInputAndOutput(Connector c1, Connector c2)
+{
+    if (
+        (isInput(c1) && isOutput(c2))
+        ||
+        (isInput(c2) && isOutput(c1))
+    ) {
+        return true;
+    }
+    return false;
 
+}
 void addWire(MouseInteract m)
 {
     wire w;
@@ -429,6 +462,10 @@ void addWire(MouseInteract m)
     w.side2 = global_mouse_state.c1;
     w.parentIdSide1 = global_mouse_state.parentIdConnector0;
     w.parentIdSide2 = global_mouse_state.parentIdConnector1;
+    if (!isInputAndOutput(w.side2,w.side1))// if it is not input and output then quit
+    {
+        return;
+    }
     for (int i = 0; i < wires.size(); i++)
     {
         bool wireAlreadyExists = w.parentIdSide1 == wires[i].parentIdSide1 &&
@@ -444,10 +481,10 @@ void addWire(MouseInteract m)
             printf("rejected for wire already existing");
             return;
         }
-            //todo how to check if a wire has already been connected to something else?
-            // a wire has - the side it is connected to and the id of the component it is connected to
-            //if a wire sees that the side is already connected != UNCONNECTED AND the id == the id the wire is connecting to
-            // then reject
+        //todo how to check if a wire has already been connected to something else?
+        // a wire has - the side it is connected to and the id of the component it is connected to
+        //if a wire sees that the side is already connected != UNCONNECTED AND the id == the id the wire is connecting to
+        // then reject
         if (wireALreadyconnectedtosmthelse(wires[i],w.parentIdSide1,w.side1) ||
             wireALreadyconnectedtosmthelse(wires[i],w.parentIdSide2,w.side2))
         {
@@ -456,9 +493,26 @@ void addWire(MouseInteract m)
         }
 
 
-    }
-    w.id = std::size(wires);
-    wires.push_back(w);
+        }
+
+    std::visit([w](auto& component1, auto& component2)
+    {
+        if (component1.m.connectorTypes[0] != UNCONNECTED && component1.m.connectorTypes[1] != UNCONNECTED)
+        {
+            //bad way to check, better to just see if it's an input altogether
+            if (component1.wireInputIds[0] != -1)
+            {
+                component1.wireInputIds[0] = w.
+            }
+
+            component1.wireInputIds[0] = w.parentIdSide2;
+
+        }
+    }, circuit[w.parentIdSide1],circuit[w.parentIdSide2]);
+
+        w.id = std::size(wires);
+        wires.push_back(w);
+
 }
 
 void add_and()
