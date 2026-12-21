@@ -48,42 +48,6 @@ static const char* connector_to_str(Connector c)
     }
 }
 
-void draw_global_mouse_state(const globalMouseState* state)
-{
-    if (!state) return;
-
-    int x = 10;
-    int y = 10;
-    int fontSize = 16;
-    int lineHeight = 20;
-
-
-    DrawRectangle(x - 5, y - 5, 290, (lineHeight * 7) + 10, Fade(BLACK, 0.75f));
-    DrawRectangleLines(x - 5, y - 5, 290, (lineHeight * 7) + 10, DARKGRAY);
-
-    DrawText("globalMouseState", x, y, fontSize, YELLOW);
-    y += lineHeight;
-
-    DrawText(TextFormat("clicked0: %s", state->clicked0 ? "true" : "false"), x, y, fontSize,
-             state->clicked0 ? GREEN : LIGHTGRAY);
-    y += lineHeight;
-
-    DrawText(TextFormat("parentId0: %d", state->parentIdConnector0), x, y, fontSize, RAYWHITE);
-    y += lineHeight;
-
-    DrawText(TextFormat("c0: %s", connector_to_str(state->c0)), x, y, fontSize, SKYBLUE);
-    y += lineHeight;
-
-    DrawText(TextFormat("clicked1: %s", state->clicked1 ? "true" : "false"), x, y, fontSize,
-             state->clicked1 ? GREEN : LIGHTGRAY);
-    y += lineHeight;
-
-    DrawText(TextFormat("parentId1: %d", state->parentIdConnector1), x, y, fontSize, RAYWHITE);
-    y += lineHeight;
-
-    DrawText(TextFormat("c1: %s", connector_to_str(state->c1)), x, y, fontSize, SKYBLUE);
-}
-// ai generated debug text
 
 typedef struct
 {
@@ -193,6 +157,8 @@ void mouseInteract(MouseInteract* m, int componentId)
     //return m;
 }
 
+bool getInput(int id, Connector c);
+bool getOutput(int id);
 typedef struct
 {
     Connector c0;
@@ -202,9 +168,7 @@ typedef struct
     int parent_c1_id;
 } ConnectorLogic;
 
-bool wireInteract(MouseInteract* m)
-{
-}
+
 
 class INPUT
 {
@@ -216,7 +180,7 @@ public:
     //bool held;
     MouseInteract m;
     int id;
-    int wireInputIds[2] = {-1,-1};
+
     void init(Vector2 pos)
     {
         m.pos = pos;
@@ -230,6 +194,7 @@ public:
         m.connectorTypes[0] = LABEL_OUTPUT_0;
         m.connectorTypes[1] = UNCONNECTED;
         m.connectorTypes[2] = UNCONNECTED;
+        state = 0;
     }
 
     void draw()
@@ -240,12 +205,22 @@ public:
         DrawText(label.c_str(), pos.x + 25, pos.y, 50,BLACK);
         DrawRectangleLines(pos.x, pos.y, 50, 50, RED);
         DrawLine(pos.x + 75, pos.y + 25, pos.x + 50, pos.y + 25,BLACK);
+        DrawText(TextFormat("%d",state),pos.x +10,pos.y + 10,40,BLACK);
     }
 
     void update()
     {
         m.connectorDimensions[0] = (Rectangle){m.pos.x + 50, m.pos.y + 12.5f, 25, 25};
         mouseInteract(&m, id);
+        if (CheckCollisionPointRec(GetMousePosition(),m.highlightRec) && IsMouseButtonReleased(MOUSE_BUTTON_LEFT))
+        {
+            state = !state;
+        }
+    }
+
+    bool evaluate()
+    {
+        return state;
     }
 };
 
@@ -285,7 +260,6 @@ public:
         DrawLine(pos.x - 20, pos.y + 25, pos.x, pos.y + 25,BLACK);
         DrawLine(pos.x - 20, pos.y + 75, pos.x, pos.y + 75,BLACK);
         DrawLine(pos.x + 100, pos.y + 50, pos.x + 120, pos.y + 50, BLACK);
-
         DrawRectangle(pos.x, pos.y, 50, 100, YELLOW);
         Vector2 center = {(float)(pos.x + 50), (float)(pos.y + 50)};
         DrawCircleSector(center, 50.0f, -90.0f, 90.0f, 32, YELLOW);
@@ -298,6 +272,14 @@ public:
         m.connectorDimensions[1] = (Rectangle){m.pos.x - 20, m.pos.y + 75 - 12.5f,20,20};
         m.connectorDimensions[2] = (Rectangle){m.pos.x +100, m.pos.y + 50 - 12.5f,20,20};
         mouseInteract(&m, id);
+    }
+
+    bool evaluate()
+    {
+
+        bool result =  getInput(id, AND_INPUT_0) && getInput(id, AND_INPUT_1);
+        DrawText(TextFormat("%d",result),m.pos.x,m.pos.y - 40,40,BLUE);
+        return result;
     }
 };
 #include <cmath>
@@ -343,9 +325,11 @@ public:
         DrawCircleSector(center, 50.0f, -90.0f, 90.0f, 32, GREEN); // todo draw it properly
 
     }
-    void evaluate()
+    bool evaluate()
     {
-
+        bool result =  getInput(id, OR_INPUT_0) || getInput(id, OR_INPUT_1);
+        DrawText(TextFormat("%d",result),m.pos.x,m.pos.y - 40,40,BLUE);
+        return result;
     }
     void update()
     {
@@ -455,6 +439,32 @@ bool isInputAndOutput(Connector c1, Connector c2)
     return false;
 
 }
+bool getOutput(int id)
+{
+    bool result;
+    std::visit([&result](auto& c)
+    {
+        result = c.evaluate();
+    }, circuit[id]);
+    return result;
+}
+bool getInput(int id, Connector c)
+{
+    for (int i = 0; i < wires.size(); i++)
+    {
+        if (wires[i].parentIdSide1 == id && wires[i].side1 == c)
+        {
+            return getOutput(wires[i].parentIdSide2);
+        }
+        if (wires[i].parentIdSide2 == id && wires[i].side2 == c)
+        {
+            return getOutput(wires[i].parentIdSide1);
+        }
+
+    }
+    return false;
+}
+
 void addWire(MouseInteract m)
 {
     wire w;
@@ -495,20 +505,7 @@ void addWire(MouseInteract m)
 
         }
 
-    std::visit([w](auto& component1, auto& component2)
-    {
-        if (component1.m.connectorTypes[0] != UNCONNECTED && component1.m.connectorTypes[1] != UNCONNECTED)
-        {
-            //bad way to check, better to just see if it's an input altogether
-            if (component1.wireInputIds[0] != -1)
-            {
-                component1.wireInputIds[0] = w.
-            }
 
-            component1.wireInputIds[0] = w.parentIdSide2;
-
-        }
-    }, circuit[w.parentIdSide1],circuit[w.parentIdSide2]);
 
         w.id = std::size(wires);
         wires.push_back(w);
@@ -558,6 +555,17 @@ void update_circuit()
         std::visit([](auto& c)
         {
             c.update();
+        }, component);
+    }
+}
+
+void eval_circuit()
+{
+    for (auto& component : circuit)
+    {
+        std::visit([](auto& c)
+        {
+            c.evaluate();
         }, component);
     }
 }
@@ -619,9 +627,9 @@ int main()
         }
         BeginDrawing();
         ClearBackground(WHITE);
-        draw_global_mouse_state(&global_mouse_state);
         draw_circuit();
         draw_wires();
+        eval_circuit();
         update_circuit();
         system("CLS");
         debug_print_wires();
