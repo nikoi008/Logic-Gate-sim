@@ -16,7 +16,9 @@ typedef enum
     LABEL_OUTPUT_0,
     OR_INPUT_0,
     OR_INPUT_1,
-    OR_OUTPUT_0
+    OR_OUTPUT_0,
+    NOT_INPUT_0,
+    NOT_OUTPUT_0
 } Connector;
 
 
@@ -43,6 +45,8 @@ static const char* connector_to_str(Connector c)
     case OR_INPUT_0: return "OR_INPUT_0";
     case OR_INPUT_1: return "OR_INPUT_1";
     case OR_OUTPUT_0: return "OR_OUTPUT_0";
+    case NOT_INPUT_0: return "NOT_INPUT_0";
+    case NOT_OUTPUT_0: return "NOT_OUTPUT_0";
 
     default: return "UNKNOWN";
     }
@@ -119,7 +123,7 @@ void mouseInteract(MouseInteract* m, int componentId)
                                 global_mouse_state.c0 = UNCONNECTED;
                                 global_mouse_state.parentIdConnector0 = -1;
 
-                                
+
                             }
                             else
                             {
@@ -322,7 +326,8 @@ public:
 
         DrawRectangle(pos.x, pos.y, 50, 100, YELLOW);
         Vector2 center = {(float)(pos.x + 50), (float)(pos.y + 50)};
-        DrawCircleSector(center, 50.0f, -90.0f, 90.0f, 32, GREEN); // todo draw it properly
+        DrawCircleSector(center, 50.0f, -90.0f, 90.0f, 32, YELLOW);
+        DrawCircleSector((Vector2){pos.x,pos.y + 50}, 25.0f, -90.0f, 90.0f, 32,WHITE);// todo draw it properly
 
     }
     bool evaluate()
@@ -343,8 +348,61 @@ public:
 
 
 
+class NOT
+{
+public:
+    int id;
+    MouseInteract m;
+    Connector input_1;
+    Connector output;
+    int wireInputIds[1] = {-1};
 
-using component = std::variant<INPUT, AND_GATE,OR_GATE>;
+    void init(Vector2 pos)
+    {
+        m.pos = pos;
+        m.held = false;
+        m.highlightRec = {m.pos.x, m.pos.y,110,110};
+        m.dimension = {100,100};
+
+        m.connectorDimensions[0] = (Rectangle){pos.x - 20, pos.y + 50 - 10, 20, 20};
+        m.connectorDimensions[1] = (Rectangle){pos.x + 100, pos.y + 50 - 10, 20, 20};
+        m.connectorDimensions[2] = (Rectangle){-1, 0, 0, 0};
+        m.connectorTypes[0] = NOT_INPUT_0;
+        m.connectorTypes[1] = NOT_OUTPUT_0;
+        m.connectorTypes[2] = UNCONNECTED;
+
+        output = UNCONNECTED;
+        input_1 = UNCONNECTED;
+    }
+
+    void draw()
+    {
+        Vector2 pos = m.pos;
+        DrawLine(pos.x - 20,pos.y + 50,pos.x,pos.y + 50,BLACK);
+        DrawLine(pos.x + 100,pos.y + 50,pos.x + 120,pos.y + 50,BLACK);
+
+        DrawTriangle((Vector2){pos.x, pos.y},(Vector2){pos.x, pos.y + 100},(Vector2){pos.x + 84,pos.y + 50},YELLOW);
+        DrawCircle(pos.x + 92,pos.y + 50,8,YELLOW);
+    }
+
+    bool evaluate()
+    {
+        bool result = !getInput(id,NOT_INPUT_0);
+        DrawText(TextFormat("%d", result), m.pos.x,m.pos.y - 40,40,BLUE);
+        return result;
+    }
+
+    void update()
+    {
+        m.connectorDimensions[0] = (Rectangle){m.pos.x - 20,m.pos.y + 50 - 10,20,20};
+        m.connectorDimensions[1] = (Rectangle){m.pos.x + 100,m.pos.y + 50 - 10,20,20};
+        mouseInteract(&m, id);
+    }
+};
+
+
+
+using component = std::variant<INPUT, AND_GATE, OR_GATE, NOT>;
 vector<component> circuit = {};
 
 /*- Input → Input: Invalid
@@ -356,7 +414,7 @@ vector<component> circuit = {};
 
 bool isInput(Connector c)
 {
-    if (c == AND_INPUT_0 || c == AND_INPUT_1 || c == OR_INPUT_0 || c == OR_INPUT_1)
+    if (c == AND_INPUT_0 || c == AND_INPUT_1 || c == OR_INPUT_0 || c == OR_INPUT_1 || c == NOT_INPUT_0)
     {
         return true;
     }
@@ -365,7 +423,7 @@ bool isInput(Connector c)
 
 bool isOutput(Connector c)
 {
-    if (c == OR_OUTPUT_0 || c == AND_OUTPUT_0 || c == LABEL_OUTPUT_0 )
+    if (c == OR_OUTPUT_0 || c == AND_OUTPUT_0 || c == LABEL_OUTPUT_0 || c == NOT_OUTPUT_0)
     {
         return true;
     }
@@ -527,6 +585,14 @@ void add_or()
     a.id = std::size(circuit);
     circuit.push_back(a);
 }
+void add_not()
+{
+    NOT a;
+    a.init(Vector2{100, 100});
+    a.id = std::size(circuit);
+    circuit.push_back(a);
+}
+
 void add_label()
 {
     INPUT l;
@@ -598,6 +664,7 @@ void debug_print_wires() // ai generated debug text
              << endl;
     }
 }
+
 int main()
 {
     InitWindow(800, 600, "tset");
@@ -624,6 +691,10 @@ int main()
         if (IsKeyReleased(KEY_R))
         {
             add_or();
+        }
+        if (IsKeyReleased(KEY_N))
+        {
+            add_not();
         }
         BeginDrawing();
         ClearBackground(WHITE);
