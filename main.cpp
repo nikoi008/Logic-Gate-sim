@@ -218,7 +218,7 @@ public:
         mouseInteract(&m, id);
         if (CheckCollisionPointRec(GetMousePosition(),m.highlightRec) && IsMouseButtonReleased(MOUSE_BUTTON_LEFT))
         {
-            state = !state;
+            state = !state; 
         }
     }
 
@@ -603,6 +603,56 @@ void add_label()
 
 
 
+bool drawButton(Rectangle bounds, const char* text)
+{
+    bool hovered = CheckCollisionPointRec(GetMousePosition(), bounds);
+
+    DrawRectangleRec(bounds, hovered ? SKYBLUE : RAYWHITE);
+    DrawRectangleLinesEx(bounds, 2, DARKGRAY);
+
+    int fontSize = 20;
+    int textWidth = MeasureText(text, fontSize);
+    DrawText(text,bounds.x + (bounds.width - textWidth) / 2,bounds.y + (bounds.height - fontSize) / 2,fontSize,BLACK);
+    return hovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+}
+
+void drawBar()
+{
+    const float barHeight = 70;
+    const float barY = GetScreenHeight() - barHeight;
+    const float buttonWidth = 140;
+    const float buttonHeight = 46;
+    const float gap = 20;
+    const float buttonY = barY + (barHeight - buttonHeight) / 2;
+
+    DrawRectangle(0, barY, GetScreenWidth(), barHeight, LIGHTGRAY);
+    DrawLine(0, barY, GetScreenWidth(), barY, DARKGRAY);
+    float x = (GetScreenWidth() - (4 * buttonWidth + 3 * gap)) / 2;
+
+    if (drawButton({x, buttonY, buttonWidth, buttonHeight}, "INPUT (L)"))
+    {
+        add_label();
+    }
+    x += buttonWidth + gap;
+
+    if (drawButton({x, buttonY, buttonWidth, buttonHeight}, "AND (A)"))
+    {
+        add_and();
+    }
+    x += buttonWidth + gap;
+
+    if (drawButton({x, buttonY, buttonWidth, buttonHeight}, "OR (R)"))
+    {
+        add_or();
+    }
+    x += buttonWidth + gap;
+
+    if (drawButton({x, buttonY, buttonWidth, buttonHeight}, "NOT (N)"))
+    {
+        add_not();
+    }
+}
+
 void draw_circuit()
 {
     for (auto& component : circuit)
@@ -702,7 +752,7 @@ int main()
         draw_wires();
         eval_circuit();
         update_circuit();
-        system("CLS");
+        drawBar();
         debug_print_wires();
         EndDrawing();
 
