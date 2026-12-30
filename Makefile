@@ -1,9 +1,10 @@
 CXX      = g++
-CXXFLAGS = -Iinclude -g -std=c++17 -Wall
+CXXFLAGS = -Iinclude -g -std=c++17 -Wall -MMD -MP
 LDFLAGS  = -Llib -lraylib -lopengl32 -lgdi32 -lwinmm
 
 SRC = $(wildcard *.cpp)
 OBJ = $(SRC:.cpp=.o)
+DEP = $(OBJ:.o=.d)
 
 .PHONY: all clean
 
@@ -15,5 +16,7 @@ main.exe: $(OBJ)
 %.o: %.cpp
 	$(CXX) -c $< -o $@ $(CXXFLAGS)
 
+-include $(DEP)
+
 clean:
-	del /Q *.o main.exe
+	del /Q *.o *.d main.exe
